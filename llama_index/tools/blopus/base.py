@@ -38,6 +38,7 @@ class BlopusToolSpec(BaseToolSpec):
         freshness: str = "all",
         news_only: bool = False,
         include_content: bool = False,
+        min_words: Optional[int] = None,
         base_url: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> None:
@@ -58,6 +59,7 @@ class BlopusToolSpec(BaseToolSpec):
         self._freshness = freshness
         self._news_only = news_only
         self._include_content = include_content
+        self._min_words = min_words
 
     def blopus_search(
         self,
@@ -69,6 +71,7 @@ class BlopusToolSpec(BaseToolSpec):
         language: Optional[str] = None,
         news_only: Optional[bool] = None,
         include_content: Optional[bool] = None,
+        min_words: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Search the live web and return ranked results with snippets.
 
@@ -93,6 +96,11 @@ class BlopusToolSpec(BaseToolSpec):
                 labelled, so leave unset unless a specific language was requested.
             news_only: Restrict to newsroom sources. Faster, not slower.
             include_content: Return cleaned page text inline.
+            min_words: Only return pages with at least this many words. Set 120 when
+                the user wants something to READ - analysis, background, a comparison,
+                'explain', 'how does'. Roughly 10-17% of the index is tag listings and
+                stubs that rank on keywords without answering anything. Leave unset for
+                breaking news, where a two-line wire story is a legitimate answer.
         """
         kwargs = {
             "count": self._count if count is None else count,
@@ -102,6 +110,9 @@ class BlopusToolSpec(BaseToolSpec):
                 self._include_content if include_content is None else include_content
             ),
         }
+        _mw = self._min_words if min_words is None else min_words
+        if _mw:
+            kwargs["min_words"] = _mw
         # Only send what was actually asked for: the API forbids unknown/None extras.
         if include_domains:
             kwargs["include_domains"] = include_domains
