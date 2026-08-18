@@ -39,6 +39,7 @@ class BlopusToolSpec(BaseToolSpec):
         news_only: bool = False,
         include_content: bool = False,
         min_words: Optional[int] = None,
+        include_images: bool = False,
         base_url: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> None:
@@ -60,6 +61,7 @@ class BlopusToolSpec(BaseToolSpec):
         self._news_only = news_only
         self._include_content = include_content
         self._min_words = min_words
+        self._include_images = include_images
 
     def blopus_search(
         self,
@@ -72,6 +74,7 @@ class BlopusToolSpec(BaseToolSpec):
         news_only: Optional[bool] = None,
         include_content: Optional[bool] = None,
         min_words: Optional[int] = None,
+        include_images: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Search the live web and return ranked results with snippets.
 
@@ -96,6 +99,10 @@ class BlopusToolSpec(BaseToolSpec):
                 labelled, so leave unset unless a specific language was requested.
             news_only: Restrict to newsroom sources. Faster, not slower.
             include_content: Return cleaned page text inline.
+            include_images: Add a hero image URL to each result. Set it only when the
+                user actually asked to see a picture: it costs roughly 295 extra tokens
+                per 10 results. Image support is in BETA and coverage is partial, so a
+                missing image is normal, not an error.
             min_words: Only return pages with at least this many words. Set 120 when
                 the user wants something to READ - analysis, background, a comparison,
                 'explain', 'how does'. Roughly 10-17% of the index is tag listings and
@@ -113,6 +120,9 @@ class BlopusToolSpec(BaseToolSpec):
         _mw = self._min_words if min_words is None else min_words
         if _mw:
             kwargs["min_words"] = _mw
+        _im = self._include_images if include_images is None else include_images
+        if _im:
+            kwargs["include_images"] = True
         # Only send what was actually asked for: the API forbids unknown/None extras.
         if include_domains:
             kwargs["include_domains"] = include_domains
@@ -134,7 +144,10 @@ class BlopusToolSpec(BaseToolSpec):
                     "score": r.score,
                     "published_at": r.published_at,
                     "language": r.language,
+                    # Always present: lets an agent spot a stub before fetching it.
+                    "word_count": getattr(r, "word_count", None),
                     **({"content": r.content} if getattr(r, "content", None) else {}),
+                    **({"image": r.image} if getattr(r, "image", None) else {}),
                 }
                 for r in resp.results
             ],
