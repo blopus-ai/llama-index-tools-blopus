@@ -148,3 +148,81 @@ def test_fetch_accepts_a_bare_string(monkeypatch):
         published_at=1, language="en", found=True))
     # An LLM will pass a single string sooner or later; that must not blow up.
     assert s.blopus_fetch("https://a/b")["results"][0]["url"] == "https://a/b"
+
+
+# ------------------------------------------------------------------- min_words
+def test_min_words_is_forwarded(spec):
+    spec.blopus_search("x", min_words=120)
+    _, kw = spec._client.calls[0]
+    assert kw["min_words"] == 120
+
+
+def test_min_words_constructor_default_applies(monkeypatch):
+    s = BlopusToolSpec(api_key="k", min_words=250)
+    s._client = _StubClient()
+    s.blopus_search("x")
+    _, kw = s._client.calls[0]
+    assert kw["min_words"] == 250
+
+
+def test_min_words_absent_when_unset(spec):
+    spec.blopus_search("x")
+    _, kw = spec._client.calls[0]
+    assert "min_words" not in kw
+
+
+def test_min_words_reaches_the_model_description(spec):
+    search = next(t for t in spec.to_tool_list() if t.metadata.name == "blopus_search")
+    assert "min_words" in search.metadata.description
+
+
+# --------------------------------------------------------------- include_images
+def test_include_images_is_forwarded(spec):
+    spec.blopus_search("x", include_images=True)
+    _, kw = spec._client.calls[0]
+    assert kw["include_images"] is True
+
+
+def test_include_images_absent_when_not_asked(spec):
+    """Never send the flag unset: it costs tokens and an older gateway 422s on extras."""
+    spec.blopus_search("x")
+    _, kw = spec._client.calls[0]
+    assert "include_images" not in kw
+
+
+def test_include_images_constructor_default_applies(monkeypatch):
+    s = BlopusToolSpec(api_key="k", include_images=True)
+    s._client = _StubClient()
+    s.blopus_search("x")
+    _, kw = s._client.calls[0]
+    assert kw["include_images"] is True
+
+
+def test_word_count_is_surfaced(spec):
+    """word_count rides along on every hit, filtered or not."""
+    spec._client.response = _search_response(results=[_hit(word_count=512)])
+    out = spec.blopus_search("x")
+    assert out["results"][0]["word_count"] == 512
+
+
+# ---------------------------------------------------------------------- topics
+def test_topics_are_forwarded(spec):
+    spec.blopus_search("x", topics=["cybersecurity"], exclude_topics=["sports"])
+    _, kw = spec._client.calls[0]
+    assert kw["topics"] == ["cybersecurity"]
+    assert kw["exclude_topics"] == ["sports"]
+
+
+def test_topics_absent_when_not_asked(spec):
+    """An unset filter must not be sent: the API forbids unknown/None extras."""
+    spec.blopus_search("x")
+    _, kw = spec._client.calls[0]
+    assert "topics" not in kw and "exclude_topics" not in kw
+
+
+def test_topics_constructor_default_applies(monkeypatch):
+    s = BlopusToolSpec(api_key="k", topics=["ai"])
+    s._client = _StubClient()
+    s.blopus_search("x")
+    _, kw = s._client.calls[0]
+    assert kw["topics"] == ["ai"]

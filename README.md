@@ -16,6 +16,21 @@ Create a key at [blopus.ai/app](https://blopus.ai/app):
 export BLOPUS_API_KEY="blp_live_..."
 ```
 
+
+### Images
+
+```python
+from llama_index.tools.blopus import BlopusToolSpec
+
+spec = BlopusToolSpec(include_images=True)
+out = spec.blopus_search("tesla factory")
+for r in out["results"]:
+    if r.get("image"):     # absent is normal - coverage is partial
+        print(r["title"], r["image"])
+```
+
+Image support is in BETA. Every result also carries `word_count`.
+
 ## Usage
 
 ```python

@@ -38,6 +38,10 @@ class BlopusToolSpec(BaseToolSpec):
         freshness: str = "all",
         news_only: bool = False,
         include_content: bool = False,
+        min_words: Optional[int] = None,
+        include_images: bool = False,
+        topics: Optional[List[str]] = None,
+        exclude_topics: Optional[List[str]] = None,
         base_url: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> None:
@@ -58,6 +62,10 @@ class BlopusToolSpec(BaseToolSpec):
         self._freshness = freshness
         self._news_only = news_only
         self._include_content = include_content
+        self._min_words = min_words
+        self._include_images = include_images
+        self._topics = topics
+        self._exclude_topics = exclude_topics
 
     def blopus_search(
         self,
@@ -69,6 +77,10 @@ class BlopusToolSpec(BaseToolSpec):
         language: Optional[str] = None,
         news_only: Optional[bool] = None,
         include_content: Optional[bool] = None,
+        min_words: Optional[int] = None,
+        include_images: Optional[bool] = None,
+        topics: Optional[List[str]] = None,
+        exclude_topics: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Search the live web and return ranked results with snippets.
 
@@ -93,6 +105,21 @@ class BlopusToolSpec(BaseToolSpec):
                 labelled, so leave unset unless a specific language was requested.
             news_only: Restrict to newsroom sources. Faster, not slower.
             include_content: Return cleaned page text inline.
+            topics: Only return results from publications covering these topics, e.g.
+                ["cybersecurity"]. A topic describes what a PUBLICATION covers, not what
+                an individual article is about, so ["ai"] means "pages from AI-focused
+                sites" - broader than "pages about AI". Matched exactly; unknown topics
+                match nothing, so do not guess values.
+            exclude_topics: Drop results from publications covering these topics.
+            include_images: Add a hero image URL to each result. Set it only when the
+                user actually asked to see a picture: it costs roughly 295 extra tokens
+                per 10 results. Image support is in BETA and coverage is partial, so a
+                missing image is normal, not an error.
+            min_words: Only return pages with at least this many words. Set 120 when
+                the user wants something to READ - analysis, background, a comparison,
+                'explain', 'how does'. Roughly 10-17% of the index is tag listings and
+                stubs that rank on keywords without answering anything. Leave unset for
+                breaking news, where a two-line wire story is a legitimate answer.
         """
         kwargs = {
             "count": self._count if count is None else count,
@@ -102,6 +129,18 @@ class BlopusToolSpec(BaseToolSpec):
                 self._include_content if include_content is None else include_content
             ),
         }
+        _mw = self._min_words if min_words is None else min_words
+        if _mw:
+            kwargs["min_words"] = _mw
+        _im = self._include_images if include_images is None else include_images
+        if _im:
+            kwargs["include_images"] = True
+        _tp = self._topics if topics is None else topics
+        if _tp:
+            kwargs["topics"] = list(_tp)
+        _xtp = self._exclude_topics if exclude_topics is None else exclude_topics
+        if _xtp:
+            kwargs["exclude_topics"] = list(_xtp)
         # Only send what was actually asked for: the API forbids unknown/None extras.
         if include_domains:
             kwargs["include_domains"] = include_domains
@@ -123,7 +162,10 @@ class BlopusToolSpec(BaseToolSpec):
                     "score": r.score,
                     "published_at": r.published_at,
                     "language": r.language,
+                    # Always present: lets an agent spot a stub before fetching it.
+                    "word_count": getattr(r, "word_count", None),
                     **({"content": r.content} if getattr(r, "content", None) else {}),
+                    **({"image": r.image} if getattr(r, "image", None) else {}),
                 }
                 for r in resp.results
             ],
