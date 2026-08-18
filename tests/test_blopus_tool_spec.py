@@ -203,3 +203,26 @@ def test_word_count_is_surfaced(spec):
     spec._client.response = _search_response(results=[_hit(word_count=512)])
     out = spec.blopus_search("x")
     assert out["results"][0]["word_count"] == 512
+
+
+# ---------------------------------------------------------------------- topics
+def test_topics_are_forwarded(spec):
+    spec.blopus_search("x", topics=["cybersecurity"], exclude_topics=["sports"])
+    _, kw = spec._client.calls[0]
+    assert kw["topics"] == ["cybersecurity"]
+    assert kw["exclude_topics"] == ["sports"]
+
+
+def test_topics_absent_when_not_asked(spec):
+    """An unset filter must not be sent: the API forbids unknown/None extras."""
+    spec.blopus_search("x")
+    _, kw = spec._client.calls[0]
+    assert "topics" not in kw and "exclude_topics" not in kw
+
+
+def test_topics_constructor_default_applies(monkeypatch):
+    s = BlopusToolSpec(api_key="k", topics=["ai"])
+    s._client = _StubClient()
+    s.blopus_search("x")
+    _, kw = s._client.calls[0]
+    assert kw["topics"] == ["ai"]

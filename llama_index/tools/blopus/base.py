@@ -40,6 +40,8 @@ class BlopusToolSpec(BaseToolSpec):
         include_content: bool = False,
         min_words: Optional[int] = None,
         include_images: bool = False,
+        topics: Optional[List[str]] = None,
+        exclude_topics: Optional[List[str]] = None,
         base_url: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> None:
@@ -62,6 +64,8 @@ class BlopusToolSpec(BaseToolSpec):
         self._include_content = include_content
         self._min_words = min_words
         self._include_images = include_images
+        self._topics = topics
+        self._exclude_topics = exclude_topics
 
     def blopus_search(
         self,
@@ -75,6 +79,8 @@ class BlopusToolSpec(BaseToolSpec):
         include_content: Optional[bool] = None,
         min_words: Optional[int] = None,
         include_images: Optional[bool] = None,
+        topics: Optional[List[str]] = None,
+        exclude_topics: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Search the live web and return ranked results with snippets.
 
@@ -99,6 +105,12 @@ class BlopusToolSpec(BaseToolSpec):
                 labelled, so leave unset unless a specific language was requested.
             news_only: Restrict to newsroom sources. Faster, not slower.
             include_content: Return cleaned page text inline.
+            topics: Only return results from publications covering these topics, e.g.
+                ["cybersecurity"]. A topic describes what a PUBLICATION covers, not what
+                an individual article is about, so ["ai"] means "pages from AI-focused
+                sites" - broader than "pages about AI". Matched exactly; unknown topics
+                match nothing, so do not guess values.
+            exclude_topics: Drop results from publications covering these topics.
             include_images: Add a hero image URL to each result. Set it only when the
                 user actually asked to see a picture: it costs roughly 295 extra tokens
                 per 10 results. Image support is in BETA and coverage is partial, so a
@@ -123,6 +135,12 @@ class BlopusToolSpec(BaseToolSpec):
         _im = self._include_images if include_images is None else include_images
         if _im:
             kwargs["include_images"] = True
+        _tp = self._topics if topics is None else topics
+        if _tp:
+            kwargs["topics"] = list(_tp)
+        _xtp = self._exclude_topics if exclude_topics is None else exclude_topics
+        if _xtp:
+            kwargs["exclude_topics"] = list(_xtp)
         # Only send what was actually asked for: the API forbids unknown/None extras.
         if include_domains:
             kwargs["include_domains"] = include_domains

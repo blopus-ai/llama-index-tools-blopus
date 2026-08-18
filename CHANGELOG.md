@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+- `topics` / `exclude_topics`, settable on the spec or per call, only forwarded when truthy.
+
+### Changed
+- **Requires `blopus>=0.5.0`**.
+
+
 ## 0.2.0
 
 ### Added
